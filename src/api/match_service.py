@@ -8,6 +8,41 @@ from src.database.models import Match, Fixture, Prediction
 from src.api.api_utils import _match_to_dict, calculate_rolling_avg, _row_to_dict
 
 
+def determine_form(matches, team_name, limit=5):
+    form = []
+    for m in matches[:limit]:
+        if m.ftr == "D":
+            form.append("D")
+        elif (m.home_team == team_name and m.ftr == "H") or (m.away_team == team_name and m.ftr == "A"):
+            form.append("W")
+        else:
+            form.append("L")
+    return form
+
+
+def calculate_h2h_stats(h2h_list, home_team, away_team):
+    home_wins = 0
+    away_wins = 0
+    draws = 0
+    for m in h2h_list:
+        if m.ftr == "D":
+            draws += 1
+        elif m.home_team == home_team and m.ftr == "H":
+            home_wins += 1
+        elif m.away_team == home_team and m.ftr == "A":
+            home_wins += 1
+        elif m.home_team == away_team and m.ftr == "H":
+            away_wins += 1
+        elif m.away_team == away_team and m.ftr == "A":
+            away_wins += 1
+    return {
+        "total": len(h2h_list),
+        "home_wins": home_wins,
+        "away_wins": away_wins,
+        "draws": draws,
+    }
+
+
 def get_match_analysis_data(fixture_id: int, db: Session) -> dict:
     fixture = db.query(Fixture).filter(Fixture.id == fixture_id).first()
     if fixture is None:
@@ -182,6 +217,38 @@ def get_match_analysis_data(fixture_id: int, db: Session) -> dict:
         if actual_stats_match:
             actual_stats = _match_to_dict(actual_stats_match) if actual_stats_match else None
 
+    form = {
+        "home_team": determine_form(recent_home_matches, home_team),
+        "away_team": determine_form(recent_away_matches, away_team),
+    }
+
+    h2h_stats = calculate_h2h_stats(h2h_matches, home_team, away_team)
+
+    h2h_last_matches = {
+        "home_team_detailed": [
+            {
+                "data": str(m.date),
+                "home_team": m.home_team,
+                "away_team": m.away_team,
+                "home_goals": m.fthg,
+                "away_goals": m.ftag,
+                "final_result": m.ftr,
+            }
+            for m in recent_home_matches
+        ],
+        "away_team_detailed": [
+            {
+                "data": str(m.date),
+                "home_team": m.home_team,
+                "away_team": m.away_team,
+                "home_goals": m.fthg,
+                "away_goals": m.ftag,
+                "final_result": m.ftr,
+            }
+            for m in recent_away_matches
+        ],
+    }
+
     return {
         "match_info": match_info,
         "standings": {
@@ -201,6 +268,9 @@ def get_match_analysis_data(fixture_id: int, db: Session) -> dict:
         "h2h": [_match_to_dict(m) for m in h2h_matches],
         "dynamic_averages": dynamic_averages,
         "actual_stats": actual_stats,
+        "form": form,
+        "h2h_stats": h2h_stats,
+        "h2h_last_matches": h2h_last_matches,
     }
 
 
