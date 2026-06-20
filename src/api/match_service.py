@@ -1,7 +1,7 @@
 from datetime import date
 
 from fastapi import HTTPException
-from sqlalchemy import text
+from sqlalchemy import text, func
 from sqlalchemy.orm import Session
 
 from src.database.models import Match, Fixture, Prediction
@@ -168,6 +168,20 @@ def get_match_analysis_data(fixture_id: int, db: Session) -> dict:
         ),
     }
 
+    actual_stats = None
+    if fixture.date and fixture.date <= date.today():
+        actual_stats_match = (
+            db.query(Match)
+            .filter(
+                Match.home_team == home_team,
+                Match.away_team == away_team,
+                func.date(Match.date) == fixture.date,
+            )
+            .first()
+        )
+        if actual_stats_match:
+            actual_stats = _match_to_dict(actual_stats_match) if actual_stats_match else None
+
     return {
         "match_info": match_info,
         "standings": {
@@ -186,6 +200,7 @@ def get_match_analysis_data(fixture_id: int, db: Session) -> dict:
         },
         "h2h": [_match_to_dict(m) for m in h2h_matches],
         "dynamic_averages": dynamic_averages,
+        "actual_stats": actual_stats,
     }
 
 
