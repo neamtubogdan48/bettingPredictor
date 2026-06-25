@@ -1,13 +1,13 @@
-import os
-import sys
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
-from sqlalchemy.orm import Session, sessionmaker
-
-sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-from src.database.models import engine as db_engine
+from sqlalchemy.orm import Session
 
 
+# This materialized view aggregates team statistics for each season and division, 
+# including overall, home, and away performance metrics. 
+# It calculates total matches played, goals scored and conceded, points, wins, draws, losses, 
+# and average statistics for home and away games. The view also ranks teams based on their performance 
+# in each season and division.
 _MV_TEAM_SEASON_STATS = """
 CREATE MATERIALIZED VIEW IF NOT EXISTS mv_team_season_stats AS
 WITH base AS (
@@ -19,11 +19,11 @@ WITH base AS (
         fthg AS goals_scored,
         ftag AS goals_conceded,
         CASE WHEN ftr = 'H' THEN 3 WHEN ftr = 'D' THEN 1 ELSE 0 END AS points,
-        hs AS shots,
+        home_shots AS shots,
         hst AS shots_target,
         hc AS corners,
         hf AS fouls,
-        hy + hr AS cards
+         hy + hr * 2 AS cards
     FROM matches
     WHERE fthg IS NOT NULL
 
@@ -37,11 +37,11 @@ WITH base AS (
         ftag AS goals_scored,
         fthg AS goals_conceded,
         CASE WHEN ftr = 'A' THEN 3 WHEN ftr = 'D' THEN 1 ELSE 0 END AS points,
-        as_shots AS shots,
+         away_shots AS shots,
         ast AS shots_target,
         ac AS corners,
         af AS fouls,
-        ay + ar AS cards
+         ay + ar * 2 AS cards
     FROM matches
     WHERE ftag IS NOT NULL
 ),
@@ -54,6 +54,9 @@ aggregated AS (
         SUM(goals_scored) AS goals_scored,
         SUM(goals_conceded) AS goals_conceded,
         SUM(points) AS points,
+        SUM(CASE WHEN points = 3 THEN 1 ELSE 0 END) AS wins,
+        SUM(CASE WHEN points = 1 THEN 1 ELSE 0 END) AS draws,
+        SUM(CASE WHEN points = 0 THEN 1 ELSE 0 END) AS losses,
 
         SUM(CASE WHEN venue = 'Home' THEN 1 ELSE 0 END) AS home_matches_played,
         SUM(CASE WHEN venue = 'Home' THEN goals_scored ELSE 0 END) AS home_goals_scored,
@@ -90,6 +93,9 @@ SELECT
     goals_scored,
     goals_conceded,
     points,
+    wins,
+    draws,
+    losses,
 
     RANK() OVER (PARTITION BY season, div ORDER BY home_points DESC, (home_goals_scored - home_goals_conceded) DESC) AS home_position,
     home_matches_played,
@@ -125,12 +131,16 @@ FROM aggregated
 """
 
 
+# Create the materialized view and its indexes
 def create_materialized_views(engine: Engine):
     with engine.connect() as conn:
         conn.execute(text(_MV_TEAM_SEASON_STATS))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_mv_team_season_div ON mv_team_season_stats (season, div)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_mv_team_season_div_team ON mv_team_season_stats (season, div, team)"))
         conn.commit()
 
 
+# Update the materialized view with the latest data
 def refresh_views(db: Session):
     db.execute(text("REFRESH MATERIALIZED VIEW mv_team_season_stats"))
     db.commit()

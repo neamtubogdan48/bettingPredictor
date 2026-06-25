@@ -1,22 +1,23 @@
 from datetime import date
 from typing import Optional
-
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 from slowapi import Limiter
 from slowapi.util import get_remote_address
-
 from src.api.security import validate_api_key
 from src.api.dependencies import get_db
 from src.api.match_service import get_match_analysis_data, get_schedule_by_date
+from src.api.schemas import MatchAnalysisResponse
 
-router = APIRouter(prefix="/api")
+
+router = APIRouter()
 limiter = Limiter(key_func=get_remote_address)
 
 
-@router.get("/match-analysis/{fixture_id}")
+# API Endpoints
+@router.get("/fixtures/{fixture_id}/analysis", response_model=MatchAnalysisResponse)
 @limiter.limit("10/minute")
-async def match_analysis(
+def match_analysis(
     fixture_id: int,
     request: Request,
     db: Session = Depends(get_db),
@@ -27,7 +28,7 @@ async def match_analysis(
 
 @router.get("/schedule")
 @limiter.limit("20/minute")
-async def schedule(
+def schedule(
     request: Request,
     target_date: Optional[date] = Query(None),
     db: Session = Depends(get_db),

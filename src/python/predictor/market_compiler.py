@@ -1,22 +1,24 @@
 import numpy as np
 from scipy.stats import poisson, skellam
-
 from src.python.predictor.math_engine import MathEngine
 
 
+# Class to compile various betting markets
 class MarketCompiler:
-    _GOAL_LINES: list[float] = [0.5, 1.5, 2.5, 3.5, 4.5]
-    _HALF_GOAL_LINES: list[float] = [0.5, 1.5, 2.5]
-    _CORNER_MATCH_LINES: list[float] = [5.5, 6.5, 7.5, 8.5, 9.5, 10.5, 11.5]
-    _CORNER_TEAM_LINES: list[float] = [1.5, 2.5, 3.5, 4.5, 5.5, 6.5]
-    _CARD_MATCH_LINES: list[float] = [2.5, 3.5, 4.5, 5.5]
-    _CARD_TEAM_LINES: list[float] = [1.5, 2.5, 3.5]
-    _SHOT_MATCH_LINES: list[float] = [18.5, 20.5, 22.5, 24.5]
-    _SHOT_TEAM_LINES: list[float] = [9.5, 10.5, 11.5, 12.5]
-    _SHOT_TARGET_MATCH_LINES: list[float] = [7.5, 8.5, 9.5, 10.5]
-    _SHOT_TARGET_TEAM_LINES: list[float] = [3.5, 4.5, 5.5]
-    _FOUL_MATCH_LINES: list[float] = [22.5, 24.5, 26.5, 28.5]
-    _FOUL_TEAM_LINES: list[float] = [11.5, 12.5, 13.5, 14.5]
+    _GOAL_LINES: list[float] = [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5]
+    _GOAL_TEAM_LINES: list[float] = [0.5, 1.5, 2.5, 3.5]
+    _HALF_GOAL_LINES: list[float] = [0.5, 1.5, 2.5, 3.5, 4.5]
+    _HALF_GOAL_TEAM_LINES: list[float] = [0.5, 1.5, 2.5]
+    _CORNER_MATCH_LINES: list[float] = [3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5, 10.5, 11.5, 12.5, 13.5, 14.5]
+    _CORNER_TEAM_LINES: list[float] = [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5, 10.5]
+    _CARD_MATCH_LINES: list[float] = [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5]
+    _CARD_TEAM_LINES: list[float] = [0.5, 1.5, 2.5, 3.5, 4.5]
+    _SHOT_MATCH_LINES: list[float] = [13.5, 14.5, 15.5, 16.5, 17.5, 18.5, 19.5, 20.5, 21.5, 22.5, 23.5, 24.5, 25.5, 26.5, 27.5, 28.5, 29.5, 30.5, 31.5]
+    _SHOT_TEAM_LINES: list[float] = [3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5, 10.5, 11.5, 12.5, 13.5, 14.5, 15.5, 16.5]
+    _SHOT_TARGET_MATCH_LINES: list[float] = [3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5, 10.5, 11.5, 12.5, 13.5, 14.5, 15.5, 16.5, 17.5, 18.5, 19.5]
+    _SHOT_TARGET_TEAM_LINES: list[float] = [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5, 10.5, 11.5, 12.5]
+    _FOUL_MATCH_LINES: list[float] = [14.5, 15.5, 16.5, 17.5, 18.5, 19.5, 20.5, 21.5, 22.5, 23.5, 24.5, 26.5, 27.5, 28.5, 29.5]
+    _FOUL_TEAM_LINES: list[float] = [3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5, 10.5, 11.5, 12.5, 13.5, 14.5, 15.5, 16.5]
     _MAX_GOALS: int = 10
 
     def __init__(self, inference_result: dict):
@@ -31,17 +33,21 @@ class MarketCompiler:
         self.l_a2: float = self.l["away"]["2h_goals"]
         self.l_r1: float = self.l_h1 + self.l_a1
         self.l_r2: float = self.l_h2 + self.l_a2
+            
 
+        # Generate the exact score probability matrix and grid indices
         raw_matrix = MathEngine.get_exact_score_matrix(
             self.l_h, self.l_a, self._MAX_GOALS
         )
         self._matrix: np.ndarray = np.array(raw_matrix)
         self._i_grid, self._j_grid = np.ogrid[0:self._MAX_GOALS + 1, 0:self._MAX_GOALS + 1]
 
+    # Convert a probability value to a percentage with rounding 
     @staticmethod
     def _pct(val: float) -> float:
         return round(val * 100.0, 6)
 
+    # Compute over/under probabilities for a given lambda and list of lines
     def _ou_block(self, lam: float, lines: list[float]) -> dict:
         result: dict = {}
         for line in lines:
@@ -53,7 +59,9 @@ class MarketCompiler:
             }
         return result
 
+    # Compile all betting markets based on the probability matrix and lambda values
     def compile_all_markets(self) -> dict:
+        # Extract the probability matrix and grid indices
         M = self._matrix
         ig, jg = self._i_grid, self._j_grid
 
@@ -96,54 +104,112 @@ class MarketCompiler:
         mask_over = ig + jg >= 3
         mask_under = ig + jg <= 2
         mask_gg = (ig >= 1) & (jg >= 1)
-
-        mx["1_and_over_2.5"] = self._pct(float(np.sum(M[mask_home_win & mask_over])))
-        mx["X_and_over_2.5"] = self._pct(float(np.sum(M[mask_draw & mask_over])))
-        mx["2_and_over_2.5"] = self._pct(float(np.sum(M[mask_away_win & mask_over])))
-        mx["1_and_under_2.5"] = self._pct(float(np.sum(M[mask_home_win & mask_under])))
-        mx["X_and_under_2.5"] = self._pct(float(np.sum(M[mask_draw & mask_under])))
-        mx["2_and_under_2.5"] = self._pct(float(np.sum(M[mask_away_win & mask_under])))
-
-        mx["1_and_gg"] = self._pct(float(np.sum(M[mask_home_win & mask_gg])))
-        mx["X_and_gg"] = self._pct(float(np.sum(M[mask_draw & mask_gg])))
-        mx["2_and_gg"] = self._pct(float(np.sum(M[mask_away_win & mask_gg])))
+        mask_ngg = (ig == 0) | (jg == 0)
 
         mask_home_dc = ig >= jg
         mask_away_dc = ig <= jg
         mask_btts = ig != jg
 
-        mx["1X_and_over_2.5"] = self._pct(float(np.sum(M[mask_home_dc & mask_over])))
-        mx["X2_and_over_2.5"] = self._pct(float(np.sum(M[mask_away_dc & mask_over])))
-        mx["12_and_over_2.5"] = self._pct(float(np.sum(M[mask_btts & mask_over])))
-        mx["1X_and_under_2.5"] = self._pct(float(np.sum(M[mask_home_dc & mask_under])))
-        mx["X2_and_under_2.5"] = self._pct(float(np.sum(M[mask_away_dc & mask_under])))
-        mx["12_and_under_2.5"] = self._pct(float(np.sum(M[mask_btts & mask_under])))
+        # Matrix Combinations: Match Result / Double Chance & Total Goals
+        for line_value in [0.5, 1.5, 2.5, 3.5, 4.5]:
+            over_threshold = int(line_value) + 1
+            under_threshold = int(line_value)
+            mask_over_line = ig + jg >= over_threshold
+            mask_under_line = ig + jg <= under_threshold
+            line_label = str(line_value)
 
-        mx["1X_and_gg"] = self._pct(float(np.sum(M[mask_home_dc & mask_gg])))
-        mx["X2_and_gg"] = self._pct(float(np.sum(M[mask_away_dc & mask_gg])))
-        mx["12_and_gg"] = self._pct(float(np.sum(M[mask_btts & mask_gg])))
+            for result_key, result_mask in [
+                ("1", mask_home_win), ("X", mask_draw), ("2", mask_away_win),
+            ]:
+                mx[f"{result_key}_and_over_{line_label}"] = self._pct(float(np.sum(M[result_mask & mask_over_line])))
+                mx[f"{result_key}_and_under_{line_label}"] = self._pct(float(np.sum(M[result_mask & mask_under_line])))
 
-        mx["gg3_plus"] = self._pct(float(np.sum(M[mask_gg & mask_over])))
+            for dc_key, dc_mask in [
+                ("1X", mask_home_dc), ("X2", mask_away_dc), ("12", mask_btts),
+            ]:
+                mx[f"{dc_key}_and_over_{line_label}"] = self._pct(float(np.sum(M[dc_mask & mask_over_line])))
+                if not (dc_key == "12" and line_value == 0.5):
+                    mx[f"{dc_key}_and_under_{line_label}"] = self._pct(float(np.sum(M[dc_mask & mask_under_line])))
+
+        # Matrix Combinations: Match Result / Double Chance & GG
+        for result_key, result_mask in [
+            ("1", mask_home_win), ("X", mask_draw), ("2", mask_away_win),
+        ]:
+            mx[f"{result_key}_and_gg"] = self._pct(float(np.sum(M[result_mask & mask_gg])))
+            mx[f"{result_key}_and_ngg"] = self._pct(float(np.sum(M[result_mask & mask_ngg])))
+
+        for dc_key, dc_mask in [
+            ("1X", mask_home_dc), ("X2", mask_away_dc), ("12", mask_btts),
+        ]:
+            mx[f"{dc_key}_and_gg"] = self._pct(float(np.sum(M[dc_mask & mask_gg])))
+            mx[f"{dc_key}_and_ngg"] = self._pct(float(np.sum(M[dc_mask & mask_ngg])))
+
+        p_gg = float(np.sum(M[mask_gg]))
+        p_gg3 = float(np.sum(M[mask_gg & mask_over]))
+        mask_over_3_5 = ig + jg >= 4
+        p_over_2_5 = float(np.sum(M[mask_over]))
+        p_over_3_5 = float(np.sum(M[mask_over_3_5]))
+        p_gg_and_over_3_5 = float(np.sum(M[mask_gg & mask_over_3_5]))
+        btts_markets: dict = {
+            "gg": {
+                "yes": self._pct(p_gg),
+                "no": self._pct(1.0 - p_gg),
+            },
+            "gg_and_over_2.5": {
+                "yes": self._pct(p_gg3),
+                "no": self._pct(1.0 - p_gg3),
+            },
+            "gg_or_over_2.5": {
+                "yes": self._pct(p_gg + p_over_2_5 - p_gg3),
+                "no": self._pct(1.0 - (p_gg + p_over_2_5 - p_gg3)),
+            },
+            "gg_or_over_3.5": {
+                "yes": self._pct(p_gg + p_over_3_5 - p_gg_and_over_3_5),
+                "no": self._pct(1.0 - (p_gg + p_over_3_5 - p_gg_and_over_3_5)),
+            },
+            "gg_and_over_3.5": {
+                "yes": self._pct(p_gg_and_over_3_5),
+                "no": self._pct(1.0 - p_gg_and_over_3_5),
+            },
+        }
 
         goals: dict = {}
         goals["total"] = self._ou_block(self.l_match, self._GOAL_LINES)
-        goals["home"] = self._ou_block(self.l_h, self._GOAL_LINES)
-        goals["away"] = self._ou_block(self.l_a, self._GOAL_LINES)
+        goals["home"] = self._ou_block(self.l_h, self._GOAL_TEAM_LINES)
+        goals["away"] = self._ou_block(self.l_a, self._GOAL_TEAM_LINES)
 
         goals["total_intervals"] = {
-            "0_to_1": self._pct(MathEngine.get_poisson_interval(self.l_match, 0, 1)),
+            "1_to_2": self._pct(MathEngine.get_poisson_interval(self.l_match, 1, 2)),
+            "1_to_3": self._pct(MathEngine.get_poisson_interval(self.l_match, 1, 3)),
+            "1_to_4": self._pct(MathEngine.get_poisson_interval(self.l_match, 1, 4)),
+            "1_to_5": self._pct(MathEngine.get_poisson_interval(self.l_match, 1, 5)),
+            "1_to_6": self._pct(MathEngine.get_poisson_interval(self.l_match, 1, 6)),
             "2_to_3": self._pct(MathEngine.get_poisson_interval(self.l_match, 2, 3)),
-            "4_plus": self._pct(MathEngine.get_poisson_over_under(self.l_match, 3.5)["over"]),
+            "2_to_4": self._pct(MathEngine.get_poisson_interval(self.l_match, 2, 4)),
+            "2_to_5": self._pct(MathEngine.get_poisson_interval(self.l_match, 2, 5)),
+            "2_to_6": self._pct(MathEngine.get_poisson_interval(self.l_match, 2, 6)),
+            "3_to_4": self._pct(MathEngine.get_poisson_interval(self.l_match, 3, 4)),
+            "3_to_5": self._pct(MathEngine.get_poisson_interval(self.l_match, 3, 5)),
+            "3_to_6": self._pct(MathEngine.get_poisson_interval(self.l_match, 3, 6)),
+            "4_to_5": self._pct(MathEngine.get_poisson_interval(self.l_match, 4, 5)),
+            "4_to_6": self._pct(MathEngine.get_poisson_interval(self.l_match, 4, 6)),
+            "5_to_6": self._pct(MathEngine.get_poisson_interval(self.l_match, 5, 6)),
         }
         goals["home_intervals"] = {
-            "0_to_1": self._pct(MathEngine.get_poisson_interval(self.l_h, 0, 1)),
+            "1_to_2": self._pct(MathEngine.get_poisson_interval(self.l_h, 1, 2)),
+            "1_to_3": self._pct(MathEngine.get_poisson_interval(self.l_h, 1, 3)),
+            "1_to_4": self._pct(MathEngine.get_poisson_interval(self.l_h, 1, 4)),
             "2_to_3": self._pct(MathEngine.get_poisson_interval(self.l_h, 2, 3)),
-            "4_plus": self._pct(MathEngine.get_poisson_over_under(self.l_h, 3.5)["over"]),
+            "2_to_4": self._pct(MathEngine.get_poisson_interval(self.l_h, 2, 4)),
+            "3_to_4": self._pct(MathEngine.get_poisson_interval(self.l_h, 3, 4)),
         }
         goals["away_intervals"] = {
-            "0_to_1": self._pct(MathEngine.get_poisson_interval(self.l_a, 0, 1)),
+            "1_to_2": self._pct(MathEngine.get_poisson_interval(self.l_a, 1, 2)),
+            "1_to_3": self._pct(MathEngine.get_poisson_interval(self.l_a, 1, 3)),
+            "1_to_4": self._pct(MathEngine.get_poisson_interval(self.l_a, 1, 4)),
             "2_to_3": self._pct(MathEngine.get_poisson_interval(self.l_a, 2, 3)),
-            "4_plus": self._pct(MathEngine.get_poisson_over_under(self.l_a, 3.5)["over"]),
+            "2_to_4": self._pct(MathEngine.get_poisson_interval(self.l_a, 2, 4)),
+            "3_to_4": self._pct(MathEngine.get_poisson_interval(self.l_a, 3, 4)),
         }
 
         hsh = MathEngine.get_skellam_1x2(self.l_r1, self.l_r2)
@@ -167,12 +233,18 @@ class MarketCompiler:
 
         goal_r1 = 1.0 - poisson.cdf(0, self.l_r1)
         goal_r2 = 1.0 - poisson.cdf(0, self.l_r2)
-        halves["goal_in_both_halves"] = self._pct(float(goal_r1 * goal_r2))
+        p_goal_both_halves = float(goal_r1 * goal_r2)
+        halves["goal_in_both_halves"] = {
+            "yes": self._pct(p_goal_both_halves),
+            "no": self._pct(1.0 - p_goal_both_halves),
+        }
 
-        halves["home_1h_over_under"] = self._ou_block(self.l_h1, self._HALF_GOAL_LINES)
-        halves["away_1h_over_under"] = self._ou_block(self.l_a1, self._HALF_GOAL_LINES)
-        halves["home_2h_over_under"] = self._ou_block(self.l_h2, self._HALF_GOAL_LINES)
-        halves["away_2h_over_under"] = self._ou_block(self.l_a2, self._HALF_GOAL_LINES)
+        halves["home_1h_over_under"] = self._ou_block(self.l_h1, self._HALF_GOAL_TEAM_LINES)
+        halves["away_1h_over_under"] = self._ou_block(self.l_a1, self._HALF_GOAL_TEAM_LINES)
+        halves["home_2h_over_under"] = self._ou_block(self.l_h2, self._HALF_GOAL_TEAM_LINES)
+        halves["away_2h_over_under"] = self._ou_block(self.l_a2, self._HALF_GOAL_TEAM_LINES)
+        halves["match_1h_over_under"] = self._ou_block(self.l_r1, self._HALF_GOAL_LINES)
+        halves["match_2h_over_under"] = self._ou_block(self.l_r2, self._HALF_GOAL_LINES)
 
         stats: dict = {}
         stat_specs: list[tuple[str, str, str, list[float], list[float]]] = [
@@ -201,6 +273,7 @@ class MarketCompiler:
             }
             stats[label] = block
 
+        # Identify the top 3 exact score combinations based on the probability matrix
         flat_indices = np.argsort(M.ravel())[::-1]
         top_3 = []
         for flat_idx in flat_indices[:3]:
@@ -228,12 +301,30 @@ class MarketCompiler:
         diff_grid = ig - jg
         handicaps: dict = {
             "asian": {
+                "home_minus_2.5": self._pct(float(np.sum(M[diff_grid >= 3]))),
                 "home_minus_1.5": self._pct(float(np.sum(M[diff_grid >= 2]))),
                 "home_minus_0.5": self._pct(float(np.sum(M[diff_grid >= 1]))),
-                "home_plus_0.5": self._pct(float(np.sum(M[diff_grid >= 0]))),
-                "home_plus_1.5": self._pct(float(np.sum(M[diff_grid >= -1]))),
+                "home_plus_0.5":  self._pct(float(np.sum(M[diff_grid >= 0]))),
+                "home_plus_1.5":  self._pct(float(np.sum(M[diff_grid >= -1]))),
+                "home_plus_2.5":  self._pct(float(np.sum(M[diff_grid >= -2]))),
+                "away_minus_2.5": self._pct(float(np.sum(M[diff_grid <= -3]))),
+                "away_minus_1.5": self._pct(float(np.sum(M[diff_grid <= -2]))),
+                "away_minus_0.5": self._pct(float(np.sum(M[diff_grid <= -1]))),
+                "away_plus_0.5":  self._pct(float(np.sum(M[diff_grid <= 0]))),
+                "away_plus_1.5":  self._pct(float(np.sum(M[diff_grid <= 1]))),
+                "away_plus_2.5":  self._pct(float(np.sum(M[diff_grid <= 2]))),
             },
             "european": {
+                "home_minus_3": {
+                    "1": self._pct(float(np.sum(M[diff_grid >= 4]))),
+                    "X": self._pct(float(np.sum(M[diff_grid == 3]))),
+                    "2": self._pct(float(np.sum(M[diff_grid <= 2]))),
+                },
+                "home_minus_2": {
+                    "1": self._pct(float(np.sum(M[diff_grid >= 3]))),
+                    "X": self._pct(float(np.sum(M[diff_grid == 2]))),
+                    "2": self._pct(float(np.sum(M[diff_grid <= 1]))),
+                },
                 "home_minus_1": {
                     "1": self._pct(float(np.sum(M[diff_grid >= 2]))),
                     "X": self._pct(float(np.sum(M[diff_grid == 1]))),
@@ -244,6 +335,16 @@ class MarketCompiler:
                     "X": self._pct(float(np.sum(M[diff_grid == -1]))),
                     "2": self._pct(float(np.sum(M[diff_grid <= -2]))),
                 },
+                "home_plus_2": {
+                    "1": self._pct(float(np.sum(M[diff_grid >= -1]))),
+                    "X": self._pct(float(np.sum(M[diff_grid == -2]))),
+                    "2": self._pct(float(np.sum(M[diff_grid <= -3]))),
+                },
+                "home_plus_3": {
+                    "1": self._pct(float(np.sum(M[diff_grid >= -2]))),
+                    "X": self._pct(float(np.sum(M[diff_grid == -3]))),
+                    "2": self._pct(float(np.sum(M[diff_grid <= -4]))),
+                },
             },
         }
 
@@ -252,6 +353,7 @@ class MarketCompiler:
             "double_chance": dc,
             "dnb": dnb,
             "ht_or_ft": ht_or_ft,
+            "btts": btts_markets,
             "matrix_combinations": mx,
             "goals": goals,
             "halves": halves,

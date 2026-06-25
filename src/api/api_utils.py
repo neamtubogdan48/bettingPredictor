@@ -1,6 +1,7 @@
-from src.database.models import Match
+﻿from src.database.models import Match
 
 
+# Match to dict conversion for API response
 def _match_to_dict(m: Match) -> dict:
     return {
         "id": m.id,
@@ -16,8 +17,8 @@ def _match_to_dict(m: Match) -> dict:
         "htag": m.htag,
         "ftr": m.ftr,
         "htr": m.htr,
-        "hs": m.hs,
-        "as_shots": m.as_shots,
+        "home_shots": m.home_shots,
+        "away_shots": m.away_shots,
         "hst": m.hst,
         "ast": m.ast,
         "hc": m.hc,
@@ -31,15 +32,16 @@ def _match_to_dict(m: Match) -> dict:
     }
 
 
+# Match to dict conversion for rolling averages calculation
 def _match_rolling_values(m: Match, team_name: str) -> dict:
     is_home = m.home_team == team_name
     goals_scored = (m.fthg if is_home else m.ftag) or 0
     goals_conceded = (m.ftag if is_home else m.fthg) or 0
-    shots = (m.hs if is_home else m.as_shots) or 0
+    shots = (m.home_shots if is_home else m.away_shots) or 0
     shots_target = (m.hst if is_home else m.ast) or 0
     corners = (m.hc if is_home else m.ac) or 0
     fouls = (m.hf if is_home else m.af) or 0
-    cards = ((m.hy or 0) + (m.hr or 0)) if is_home else ((m.ay or 0) + (m.ar or 0))
+    cards = ((m.hy or 0) + (m.hr or 0) * 2) if is_home else ((m.ay or 0) + (m.ar or 0) * 2)
     return {
         "goals_scored": goals_scored,
         "goals_conceded": goals_conceded,
@@ -51,6 +53,7 @@ def _match_rolling_values(m: Match, team_name: str) -> dict:
     }
 
 
+# Calculate rolling averages for a team over the last N matches
 def calculate_rolling_avg(matches: list, team_name: str, limit: int = 5) -> dict:
     subset = matches[:limit]
     n = len(subset)
@@ -85,5 +88,6 @@ def calculate_rolling_avg(matches: list, team_name: str, limit: int = 5) -> dict
     }
 
 
+# Convert a database row to a dictionary using specified column names
 def _row_to_dict(row, columns: list) -> dict:
     return {col: row[i] for i, col in enumerate(columns)}

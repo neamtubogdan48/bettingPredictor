@@ -1,14 +1,12 @@
-import os
-from sqlalchemy import create_engine, Column, Integer, String, Date, Time, Float, ForeignKey, Index, UniqueConstraint
+from sqlalchemy import Column, Integer, String, Date, Time, Float, ForeignKey, Index, UniqueConstraint, CheckConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import declarative_base, relationship
 
+
 Base = declarative_base()
 
-DB_URL = os.getenv("DATABASE_URL", "postgresql://postgres:1234@localhost:5432/bettingPredictor")
-engine = create_engine(DB_URL)
 
-
+# Models for the database tables
 class Match(Base):
     __tablename__ = "matches"
 
@@ -28,8 +26,8 @@ class Match(Base):
     ftr = Column(String, nullable=True)
     htr = Column(String, nullable=True)
 
-    hs = Column(Integer, nullable=True)
-    as_shots = Column("as_shots", Integer, nullable=True)
+    home_shots = Column("home_shots", Integer, nullable=True)
+    away_shots = Column("away_shots", Integer, nullable=True)
     hst = Column(Integer, nullable=True)
     ast = Column(Integer, nullable=True)
     hf = Column(Integer, nullable=True)
@@ -53,6 +51,15 @@ class Match(Base):
         Index("idx_match_date_time", "date", "time"),
         Index("idx_match_home_team", "home_team"),
         Index("idx_match_away_team", "away_team"),
+        Index("idx_match_home_team_date", "home_team", "date"),
+        Index("idx_match_away_team_date", "away_team", "date"),
+        Index("idx_match_h2h_home", "home_team", "away_team", "date"),
+        Index("idx_match_h2h_away", "away_team", "home_team", "date"),
+        Index("idx_match_div_season_date", "div", "season", "date"),
+        UniqueConstraint("home_team", "away_team", "season", "date"),
+        CheckConstraint("ftr IN ('H', 'D', 'A')"),
+        CheckConstraint("fthg >= 0"),
+        CheckConstraint("ftag >= 0"),
     )
 
 
@@ -67,7 +74,10 @@ class StandingsHistory(Base):
     date = Column(Date, nullable=False)
     team_name = Column(String, nullable=False)
 
-    points_before_match = Column(Integer, nullable=True)
+    points_before_match = Column(Integer, nullable=True, default=0)
+    wins_before_match = Column(Integer, default=0)
+    draws_before_match = Column(Integer, default=0)
+    losses_before_match = Column(Integer, default=0)
 
     match = relationship("Match", back_populates="standings")
 

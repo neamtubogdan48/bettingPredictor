@@ -2,7 +2,9 @@ import numpy as np
 from scipy.stats import poisson, skellam
 
 
+# Class for mathematical computations
 class MathEngine:
+    # Compute Poisson probabilities for over/under a given line
     @staticmethod
     def get_poisson_over_under(lambda_val: float, line: float) -> dict[str, float]:
         if lambda_val <= 0:
@@ -12,6 +14,7 @@ class MathEngine:
         p_over = poisson.sf(k, lambda_val)
         return {"over": float(p_over), "under": float(p_under)}
 
+    # Compute Poisson probabilities for a range of goals
     @staticmethod
     def get_poisson_interval(lambda_val: float, min_val: int, max_val: int) -> float:
         if lambda_val <= 0:
@@ -20,6 +23,7 @@ class MathEngine:
         p_sum = poisson.pmf(k_range, lambda_val).sum()
         return float(p_sum)
 
+    # Compute Skellam probabilities for 1X2 outcomes
     @staticmethod
     def get_skellam_1x2(lambda_home: float, lambda_away: float) -> dict[str, float]:
         if lambda_home <= 0 and lambda_away <= 0:
@@ -29,6 +33,7 @@ class MathEngine:
         p_away = skellam.cdf(-1, lambda_home, lambda_away)
         return {"1": float(p_home), "X": float(p_draw), "2": float(p_away)}
 
+    # Compute the exact score matrix for home and away teams
     @staticmethod
     def get_exact_score_matrix(
         lambda_home: float, lambda_away: float, max_goals: int = 5

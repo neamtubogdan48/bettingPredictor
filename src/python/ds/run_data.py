@@ -1,26 +1,28 @@
 import os
 import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[3])) 
 
-sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+from turtle import pd
 
-from sqlalchemy.orm import sessionmaker
+from src.database.session import get_engine, get_session_factory
+from src.database.views import create_materialized_views, refresh_views
+from src.database.models import Base, Match, StandingsHistory
+from src.python.ds.data_loader import download_latest_data, get_all_historical_csvs
+from src.python.ds.data_transformer import load_and_combine_csvs, clean_match_data
+from src.python.ds.data_populator import populate_standings_history, populate_fixtures
+from src.python.ds.feature_engineering import generate_ml_dataset
 
-from database.views import create_materialized_views, refresh_views
-from database.models import Base, engine, Match, StandingsHistory
-from python.ds.data_loader import download_latest_data, get_all_historical_csvs
-from python.ds.data_transformer import load_and_combine_csvs, clean_match_data
-from python.ds.data_populator import populate_standings_history, populate_fixtures
-from python.ds.feature_engineering import generate_ml_dataset
-
-
-def run_pipeline(season_code: str = "2526", base_dir: str = "data"):
+# Main function to run the entire data processing pipeline
+def run_pipeline(season_code: str = "1617", base_dir: str = "data"):
     print("Phase 0: Downloading latest data...")
     download_latest_data(season_code=season_code, base_dir=base_dir)
 
     print("\nPhase 1.A: Initializing Database")
+    engine = get_engine()
     Base.metadata.create_all(engine)
-    Session = sessionmaker(bind=engine)
-    session = Session()
+    SessionLocal = get_session_factory()
+    session = SessionLocal()
 
     try:
         print("\nPhase 1.B: Transform Pipeline")
@@ -29,13 +31,19 @@ def run_pipeline(season_code: str = "2526", base_dir: str = "data"):
         clean_df = clean_match_data(raw_df)
 
         print("\nPhase 1.C - Part 1: Load Matches ")
-        records = clean_df.to_dict(orient="records")
+        
+        raw_records = clean_df.to_dict(orient="records")
 
-        session.query(StandingsHistory).delete()
-        session.query(Match).delete()
-        session.commit()
+        records = [
+            {k: (None if v != v else v) for k, v in row.items()}
+            for row in raw_records
+        ]
+
+        del raw_df, clean_df, raw_records
 
         try:
+            session.query(StandingsHistory).delete()
+            session.query(Match).delete()
             session.bulk_insert_mappings(Match, records)
             session.commit()
         except Exception:
